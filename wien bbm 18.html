@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wien Sehenswürdigkeiten 2026</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Arial', sans-serif; overflow: hidden; }
+        #map { width: 100vw; height: 100vh; position: absolute; top: 0; left: 0; z-index: 1; }
+        .header { position: absolute; top: 20px; left: 20px; right: 20px; background: rgba(255, 255, 255, 0.95); padding: 20px 28px; box-shadow: 0 8px 32px rgba(0,0,0,0.15); z-index: 1000; border-radius: 16px; }
+        .header h1 { font-size: 32px; color: #8B4513; margin-bottom: 8px; }
+        .header p { font-size: 15px; color: #666; }
+        .detail-panel { position: fixed; top: 0; right: -500px; width: 480px; height: 100vh; background: white; box-shadow: -8px 0 48px rgba(0,0,0,0.25); overflow-y: auto; z-index: 1500; transition: right 0.4s ease; }
+        .detail-panel.active { right: 0; }
+        .close-btn { position: absolute; top: 24px; right: 24px; background: white; border: 2px solid #8B4513; border-radius: 50%; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; cursor: pointer; color: #8B4513; font-size: 24px; z-index: 10; }
+        .hero-image { height: 300px; overflow: hidden; background: #eee; }
+        .hero-image img { width: 100%; height: 100%; object-fit: cover; }
+        .details-container { padding: 32px; }
+        .info-box { padding: 20px; border-radius: 12px; margin-bottom: 20px; background: #f5f5f5; }
+        .info-box h3 { font-size: 18px; margin-bottom: 12px; color: #8B4513; border-bottom: 1px solid #ddd; padding-bottom: 5px; }
+        .info-box p { font-size: 14.5px; line-height: 1.6; color: #333; }
+        .price-list { list-style: none; padding: 0; }
+        .price-list li { display: flex; justify-content: space-between; padding: 5px 0; border-bottom: 1px dashed #ccc; font-size: 14px; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🗺️ Wien Entdecken 2026</h1>
+        <p>Klicke auf eine Markierung für Preise & Infos • Stand 2026</p>
+    </div>
+    <div id="map"></div>
+    <div id="detailPanel" class="detail-panel">
+        <button class="close-btn" onclick="closePanel()">✕</button>
+        <div id="panelContent"></div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        let userLocation = null;
+
+        window.addEventListener('load', function() {
+            const attractions = [
+                { 
+                    id: 1, name: "Schloss Schönbrunn", lat: 48.1847, lng: 16.3122,
+                    address: "Schönbrunner Schloßstraße 47, 1130 Wien",
+                    transport: "Schönbrunn (U4) – ca. 450m, Hietzing (U4) – ca. 500m, Straßenbahn 10, 60 – ca. 200m",
+                    prices: { adult: "38,00 €", student: "31,50 €", child: "28,00 €", extra: "Grand Tour Preisstand 2026" },
+                    hours: "Täglich 08:30 – 17:30",
+                    description: "Schloss Schönbrunn war die prunkvolle Sommerresidenz der Habsburger und gehört heute zum UNESCO-Welterbe.",
+                    images: ["https://upload.wikimedia.org/wikipedia/commons/c/c9/Wien_-_Schloss_Sch%C3%B6nbrunn.JPG"],
+                    color: "#D4AF37"
+                },
+                { 
+                    id: 2, name: "Stephansdom", lat: 48.2082, lng: 16.3738,
+                    address: "Stephansplatz 3, 1010 Wien",
+                    transport: "Stephansplatz (U1, U3) – ca. 50m (direkt darunter), Bus 1A, 2A – ca. 100m",
+                    prices: { adult: "29,00 €", student: "25,00 €", child: "7,00 €", extra: "All-Inclusive Ticket (Türme & Katakomben)" },
+                    hours: "Mo-Sa 09:00 – 16:30",
+                    description: "Der Stephansdom ist das Wahrzeichen Wiens. Die gotische Kathedrale beeindruckt mit ihrem farbenprächtigen Ziegeldach.",
+                    images: ["https://upload.wikimedia.org/wikipedia/commons/d/dd/Wien_-_Stephansdom_%281%29.JPG"],
+                    color: "#8B4513"
+                },
+                { 
+                    id: 3, name: "Hofburg Wien", lat: 48.2066, lng: 16.3644,
+                    address: "Heldenplatz, 1010 Wien",
+                    transport: "Herrengasse (U3) – ca. 350m, Volkstheater (U2, U3) – ca. 600m, Straßenbahn 1, 2, D – ca. 200m",
+                    prices: { adult: "20,00 €", student: "18,00 €", child: "12,00 €", extra: "Inkl. Sisi Museum & Silberkammer" },
+                    hours: "Täglich 09:30 – 17:00",
+                    description: "Die Hofburg war über 600 Jahre lang der Mittelpunkt der kaiserlichen Macht. Heute beherbergt sie das Sisi Museum.",
+                    images: ["https://upload.wikimedia.org/wikipedia/commons/0/01/Wien_Hofburg_Neue_Burg_Heldenplatz.jpg"],
+                    color: "#C41E3A"
+                },
+                { 
+                    id: 4, name: "Schloss Belvedere", lat: 48.1916, lng: 16.3801,
+                    address: "Prinz-Eugen-Straße 27, 1030 Wien",
+                    transport: "Quartier Belvedere (S-Bahn) – ca. 350m, Hauptbahnhof (U1, S-Bahn) – ca. 750m, Straßenbahn D, 18 – ca. 100m",
+                    prices: { adult: "19,50 €", student: "15,50 €", child: "0,00 €", extra: "Unter 19 J. kostenlos" },
+                    hours: "Täglich 09:00 – 18:00",
+                    description: "Das Belvedere beherbergt eine bedeutende Kunstsammlung – darunter Gustav Klimts weltberühmtes Gemälde „Der Kuss“.",
+                    images: ["https://upload.wikimedia.org/wikipedia/commons/thumb/f/f8/Wien_-_Schloss_Belvedere%2C_oberes_%281%29.JPG/1200px-Wien_-_Schloss_Belvedere%2C_oberes_%281%29.JPG"],
+                    color: "#FFD700"
+                },
+                { 
+                    id: 5, name: "Prater & Wiener Riesenrad", lat: 48.2167, lng: 16.3959,
+                    address: "Riesenradplatz 1, 1020 Wien",
+                    transport: "Praterstern (U1, U2, S-Bahn) – ca. 150m, Straßenbahn O, 5 – ca. 200m",
+                    prices: { adult: "15,50 €", student: "14,00 €", child: "7,00 €", extra: "Areal-Eintritt ist kostenlos" },
+                    hours: "Riesenrad 10:00 – 21:00",
+                    description: "Das historische Riesenrad bietet eine einmalige Aussicht über die Stadt und ist ein absolutes Muss.",
+                    images: ["https://upload.wikimedia.org/wikipedia/commons/3/30/Wien_Riesenrad.jpg"],
+                    color: "#FF6B9D"
+                },
+                { 
+                    id: 6, name: "Ringstraße", lat: 48.2088, lng: 16.3678,
+                    address: "Innenstadt, 1010 Wien",
+                    transport: "Karlsplatz (U1, U2, U4), Schottentor (U2), Stubentor (U3), Straßenbahn 1, 2, D, 71 – ca. 50-100m",
+                    prices: { adult: "0,00 €", student: "0,00 €", child: "0,00 €", extra: "Öffentlicher Prachtboulevard" },
+                    hours: "24/7 zugänglich",
+                    description: "Entlang der Ringstraße reihen sich prachtvolle Gebäude wie die Staatsoper, das Parlament und das Rathaus.",
+                    images: ["https://th.bing.com/th/id/R.0e1a739d0a90f9d243187467da511d6b?rik=cRm20byioKIZbg&pid=ImgRaw&r=0"],
+                    color: "#4A90E2"
+                },
+                { 
+                    id: 7, name: "Naschmarkt", lat: 48.1986, lng: 16.3619,
+                    address: "Wienzeile, 1060 Wien",
+                    transport: "Kettenbrückengasse (U4) – ca. 20m (direkt am Markt), Karlsplatz (U1, U2, U4) – ca. 300m",
+                    prices: { adult: "0,00 €", student: "0,00 €", child: "0,00 €", extra: "Marktbesuch ist kostenlos" },
+                    hours: "Mo-Sa 06:00 – 21:00",
+                    description: "Der Naschmarkt bietet mehr als 120 Stände mit internationalen Spezialitäten und ist ein lebendiger Treffpunkt.",
+                    images: ["https://secretvienna.org/wp-content/uploads/2022/07/Gastroparadies-Naschmarkt_FB.jpg"],
+                    color: "#E85D75"
+                },
+                { 
+                    id: 8, name: "Kunsthistorisches Museum (KHM)", lat: 48.2035, lng: 16.3616,
+                    address: "Maria-Theresien-Platz, 1010 Wien",
+                    transport: "Museumsquartier (U2) – ca. 150m, Volkstheater (U2, U3) – ca. 250m, Straßenbahn 1, 2, D – ca. 150m",
+                    prices: { adult: "22,00 €", student: "19,00 €", child: "0,00 €", extra: "Unter 19 J. kostenlos" },
+                    hours: "Di-So 10:00 – 18:00",
+                    description: "Das KHM zählt zu den bedeutendsten Museen der Welt mit Meisterwerken von Bruegel und Rubens.",
+                    images: ["https://www.theviennablog.com/wp-content/uploads/2022/05/KunsthistorischesMuseumWien.jpg"],
+                    color: "#6B4423"
+                },
+                { 
+                    id: 9, name: "Naturhistorisches Museum (NHM)", lat: 48.2055, lng: 16.3599,
+                    address: "Maria-Theresien-Platz, 1010 Wien",
+                    transport: "Volkstheater (U2, U3) – ca. 150m, Museumsquartier (U2) – ca. 250m, Straßenbahn 1, 2, D – ca. 150m",
+                    prices: { adult: "18,00 €", student: "14,00 €", child: "0,00 €", extra: "Unter 19 J. kostenlos" },
+                    hours: "Mi-Mo 09:00 – 18:00",
+                    description: "Von der Venus von Willendorf bis hin zu Dinosaurierskeletten – das NHM zeigt die Geschichte unserer Natur.",
+                    images: ["https://tse4.mm.bing.net/th/id/OIP.D85eIRC7wkzYPTjosA7fcQHaFj?rs=1&pid=ImgDetMain&o=7&rm=3"],
+                    color: "#2E7D32"
+                },
+                { id: 10, name: "Wombat’s City Hostel", lat: 48.1970, lng: 16.3595, isHostel: true, color: "#00AEEF" }
+            ];
+
+            const map = L.map('map').setView([48.2082, 16.3738], 13);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(function(position) {
+                    userLocation = { lat: position.coords.latitude, lng: position.coords.longitude };
+                    const userIcon = L.divIcon({
+                        html: '<div style="background:#4A90E2;width:20px;height:20px;border-radius:50%;border:3px solid white;box-shadow:0 0 15px rgba(74,144,226,0.8);"></div>',
+                        className: 'user-marker', iconSize: [20, 20], iconAnchor: [10, 10]
+                    });
+                    L.marker([userLocation.lat, userLocation.lng], { icon: userIcon }).addTo(map).bindPopup('<strong>Dein Standort</strong>');
+                });
+            }
+
+            attractions.forEach(attr => {
+                const iconContent = attr.isHostel ? "🏨" : "📍";
+                const markerHtml = `<div style="background:${attr.color};width:40px;height:40px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:3px solid white;box-shadow:0 4px 12px rgba(0,0,0,0.4);display:flex;align-items:center;justify-content:center;"><span style="transform:rotate(45deg);font-size:20px;">${iconContent}</span></div>`;
+                const icon = L.divIcon({ html: markerHtml, className: 'custom-marker', iconSize: [40, 40], iconAnchor: [20, 40] });
+                const marker = L.marker([attr.lat, attr.lng], { icon: icon }).addTo(map);
+                marker.bindTooltip(attr.name);
+                if (!attr.isHostel) marker.on('click', () => showDetails(attr));
+            });
+        });
+
+        function getDistanceText(lat1, lon1, lat2, lon2) {
+            const R = 6371; 
+            const dLat = (lat2 - lat1) * Math.PI / 180;
+            const dLon = (lon2 - lon1) * Math.PI / 180;
+            const a = Math.sin(dLat/2) * Math.sin(dLat/2) + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon/2) * Math.sin(dLon/2);
+            const distKm = R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a)));
+            return distKm < 1 ? Math.round(distKm * 1000) + " m entfernt" : distKm.toFixed(1).replace('.', ',') + " km entfernt";
+        }
+
+        function showDetails(attraction) {
+            const priceHtml = `<ul class="price-list"><li><span>Erwachsene:</span> <strong>${attraction.prices.adult}</strong></li><li><span>Studenten:</span> <strong>${attraction.prices.student}</strong></li><li><span>Kinder:</span> <strong>${attraction.prices.child}</strong></li><li style="border:none; color:#777; font-size:12px; margin-top:5px;"><em>${attraction.prices.extra}</em></li></ul>`;
+            let distanceHtml = userLocation ? `<p style="color:#4A90E2; font-weight:bold; font-size:14px; margin-top:5px; margin-bottom:20px;">🚶 ${getDistanceText(userLocation.lat, userLocation.lng, attraction.lat, attraction.lng)} (Luftlinie)</p>` : `<div style="margin-bottom:20px;"></div>`;
+
+            document.getElementById('panelContent').innerHTML = `
+                <div class="hero-image"><img src="${attraction.images[0]}" onerror="this.src='https://via.placeholder.com/500x300?text=Bild+nicht+verfügbar'"></div>
+                <div class="details-container">
+                    <h2 style="color:#8B4513;">${attraction.name}</h2>
+                    <p style="color:#666; font-size:13px;">📍 ${attraction.address}</p>
+                    ${distanceHtml}
+                    <div class="info-box"><h3>📖 Kurzbeschrieb</h3><p>${attraction.description}</p></div>
+                    <div class="info-box"><h3>🚇 Nahegelegenste ÖV Station</h3><p>${attraction.transport}</p></div>
+                    <div class="info-box"><h3>💶 Preise 2026</h3>${priceHtml}</div>
+                    <div class="info-box"><h3>🕐 Öffnungszeiten</h3><p>${attraction.hours}</p></div>
+                </div>`;
+            document.getElementById('detailPanel').classList.add('active');
+        }
+
+        function closePanel() { document.getElementById('detailPanel').classList.remove('active'); }
+    </script>
+</body>
+</html>
